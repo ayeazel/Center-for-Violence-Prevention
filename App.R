@@ -21,3 +21,8 @@ server <- function(input, output, session) {
 }
 # Run the application
 shinyApp(ui = ui, server = server)
+
+# selectInput() is an input control that lets the user interact with the app by providing a value.
+
+
+
