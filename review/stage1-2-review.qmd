@@ -1,0 +1,236 @@
+---
+title: "NIBRS 2025: IPV & family violence, stages 1–2 review"
+subtitle: "Parse, coverage, and classification draft"
+date: today
+format:
+  html:
+    embed-resources: true
+    toc: true
+    toc-depth: 2
+    code-fold: true
+    theme: cosmo
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r setup}
+library(data.table)
+library(ggplot2)
+library(knitr)
+yr <- "2025"
+dp <- function(name) fread(file.path("..", "data-processed", sprintf("%s_%s.csv", name, yr)))
+pct <- function(x, d = 1) sprintf(paste0("%.", d, "f%%"), 100 * x)
+num <- function(x) format(x, big.mark = ",", scientific = FALSE, trim = TRUE)
+theme_set(theme_minimal(base_size = 12))
+
+seg      <- dp("qa_segment_counts")
+agency   <- dp("agency")
+st_cov   <- dp("state_coverage")
+vo       <- dp("victim_offense_counts")
+demo     <- dp("victim_demographics")
+qa_rel   <- dp("qa_relationship_codes")
+qa_off   <- dp("qa_offense_codes")
+qa_year  <- dp("qa_incident_year")
+qa_type  <- dp("qa_victim_type")
+qa_ori   <- dp("qa_ori_match")
+qa_state <- dp("qa_state_relationship_quality")
+rel_lk   <- fread("../lookups/relationship_codes.csv")
+# State-level views: drop federal agencies (FS, no population).
+st_cov <- st_cov[population_total > 0]
+```
+
+## What this covers
+
+**Stage 1 (parse).** `scripts/01_parse_nibrs.R` streams the 5.9 GB master file and pulls out two segment types:
+
+- **BH (batch header), one row per agency.** This includes agencies that sent no NIBRS data, so it serves as the coverage denominator.
+- **04 (victim).** This holds the offense links and up to 10 victim–offender relationship pairs.
+
+**Stage 2 (classify).** `scripts/02_classify_ipv_family.R` assigns each victim a primary relationship class and builds aggregate tables. All definitional choices live in `lookups/*.csv`. The decisions to review are listed [at the end](#decisions).
+
+The dashboard will read only the aggregate tables in `data-processed/`. The raw and row-level files stay in `data/`, which is gitignored.
+
+## 1. Parse checks
+
+```{r}
+seg_tbl <- copy(seg)[, n_lines := num(n_lines)]
+kable(seg_tbl, col.names = c("Segment", "Lines in raw file"), align = "lr")
+```
+
+- **Victim rows.** Parsed victim rows equal the number of `04` lines, and BH rows equal the number of `BH` lines; the script stops if either count differs. ORI is unique in BH, and every BH row has master-file year `r yr`.
+- **ORI match.** `r pct(qa_ori[ori_in_bh == TRUE, N] / sum(qa_ori$N), 2)` of victim records have an agency (ORI) that matches a BH record.
+- **Incident year.**
+```{r}
+kable(qa_year[, .(`Incident year` = incident_year, Victims = num(N), Share = pct(N / sum(N), 2))])
+```
+- **Victim type.** I = individual, L = law enforcement, B = business, S = society, G = government, and so on. Relationship is only collected for I and L.
+```{r}
+kable(qa_type[, .(`Victim type` = victim_type, Victims = num(N), Share = pct(N / sum(N), 1))])
+```
+- **Federal record repair.** 94 federal-agency BH records (state code 98) are 285 characters long instead of 284. Their population, months-reported and activity fields were shifted by one position. `nibrs_fixups` in `R/nibrs_layouts.R` removes the stray character before slicing, and a test covers it. All 13.2 million victim records have the expected length of 135 characters.
+- **State abbreviations.** The UCR file uses `NB` for Nebraska and `GM` for Guam. These are mapped to the USPS codes `NE` and `GU`, and the original value is kept in `state_abbr_ucr`.
+- **Unrecognised codes.** These codes are not in the lookups. The list should be empty or tiny.
+```{r}
+unl <- rbind(qa_rel[rel_class == "unlisted_code", .(field = "relationship", code = rel_code, N)],
+             qa_off[offense_group == "Unlisted", .(field = "offense", code = offense_code, N)])
+if (nrow(unl)) kable(unl) else cat("None.")
+```
+
+## 2. Reporting coverage
+
+This is the design problem. The counts below only describe agencies that reported. A state where a large agency did not report will show low counts, and that reflects missing reporting rather than less violence.
+
+```{r}
+nat <- agency[, .(pop = sum(population), full = sum(population[months_reported >= 12]),
+                  any = sum(population[months_reported >= 1]),
+                  n = .N, n_full = sum(months_reported >= 12), n_none = sum(months_reported == 0))]
+```
+
+- **Agencies.** The file lists `r num(nat$n)` agencies. Of those, `r num(nat$n_full)` reported all 12 months, and `r num(nat$n_none)` reported nothing.
+- **Population.** Agencies reporting all 12 months serve **`r pct(nat$full / nat$pop)`** of the population covered by agencies in the file. Agencies reporting at least one month serve `r pct(nat$any / nat$pop)`.
+- **Caveat on the denominator.** It is the population served by agencies in the BH file, not the Census state population. Whether to switch to Census is a [decision for you](#decisions).
+- **Possible double counting.** BH populations add up to `r num(sum(agency$population))`, which includes the territories. That is somewhat above the Census total, so some jurisdictions may be counted twice. I haven't checked this yet. It's another reason to consider a Census denominator.
+
+```{r fig.height=9, fig.width=8}
+p <- melt(st_cov[, .(state_abbr, `Full year` = pct_pop_full_year,
+                     `Partial year` = pct_pop_any - pct_pop_full_year)],
+          id.vars = "state_abbr")
+p[, state_abbr := factor(state_abbr, levels = st_cov[order(pct_pop_full_year), state_abbr])]
+p[, variable := factor(variable, levels = c("Partial year", "Full year"))]  # full year stacks from 0
+ggplot(p, aes(value, state_abbr, fill = variable)) +
+  geom_col(width = 0.75) +
+  geom_vline(xintercept = c(0.5, 0.8), linetype = "dashed", colour = "grey50") +
+  scale_x_continuous(labels = scales::percent, limits = c(0, 1), expand = c(0, 0)) +
+  scale_fill_manual(values = c(`Full year` = "#2a6f97", `Partial year` = "#a9d6e5")) +
+  labs(x = "Share of agency-served population covered by NIBRS reporting", y = NULL, fill = NULL,
+       title = "Population coverage by state, 2025",
+       subtitle = "Dashed lines at 50% and 80%: candidate thresholds for 'interpretable'") +
+  theme(legend.position = "top")
+```
+
+```{r}
+low <- st_cov[order(pct_pop_full_year)][1:10,
+  .(State = state_abbr, Agencies = agencies_total, `Full-year agencies` = agencies_full_year,
+    `Pop. covered (full year)` = pct(pct_pop_full_year), `Pop. covered (any)` = pct(pct_pop_any))]
+kable(low, caption = "Ten lowest-coverage states")
+```
+
+```{r}
+big_missing <- agency[months_reported == 0 & population > 0][order(-population)][1:15,
+  .(State = state_abbr, Agency = agency_name, Population = num(population))]
+kable(big_missing, caption = "Largest agencies with no 2025 NIBRS data")
+```
+
+## 3. Classification
+
+### Relationship codes as reported
+
+This table covers all relationship pairs on all victims, before scoping. It shows how each code maps to a class.
+
+```{r}
+r <- merge(qa_rel, rel_lk[, .(code, label)], by.x = "rel_code", by.y = "code", all.x = TRUE)
+r <- r[order(rel_class, -N), .(Class = rel_class, Code = rel_code, Label = label,
+                              Pairs = num(N), Share = pct(N / sum(N), 1))]
+kable(r)
+```
+
+### In-scope victim–offenses
+
+**Scope.** Victims of type I or L connected to a Crime Against Persons offense, excluding 09C (justifiable homicide), plus robbery. The count unit is the **victim–offense**, which follows the NIBRS rule of one offense per victim for crimes against persons. Each victim gets one primary relationship, chosen in this priority order: intimate partner, family, other known, victim-was-offender, stranger, unknown.
+
+```{r}
+fy <- vo[incident_year == as.integer(yr)]
+tot <- fy[, .(n = sum(n_victim_offenses)), by = ipv_family][, share := n / sum(n)]
+kable(tot[order(-n), .(Group = ipv_family, `Victim–offenses` = num(n), Share = pct(share))])
+```
+
+```{r fig.height=4.5, fig.width=8}
+og <- fy[, .(n = sum(n_victim_offenses)), by = .(ipv_family, offense_group)]
+og[, share := n / sum(n), by = offense_group]
+ggplot(og, aes(share, reorder(offense_group, n, sum), fill = ipv_family)) +
+  geom_col(width = 0.7) +
+  scale_x_continuous(labels = scales::percent, expand = c(0, 0)) +
+  scale_fill_manual(values = c(`Intimate partner` = "#c44536", `Family (non-intimate)` = "#e9a03b",
+                               `Other / unknown` = "#d9d9d9")) +
+  labs(x = "Share of victim–offenses", y = NULL, fill = NULL,
+       title = "Relationship group within each offense type") +
+  theme(legend.position = "top")
+```
+
+```{r}
+rc <- fy[ipv_family != "Other / unknown", .(n = sum(n_victim_offenses)), by = .(ipv_family, rel_code)]
+rc <- merge(rc, rel_lk[, .(code, label)], by.x = "rel_code", by.y = "code")
+kable(rc[order(ipv_family, -n), .(Group = ipv_family, Code = rel_code, Label = label,
+                                  `Victim–offenses` = num(n))])
+```
+
+```{r}
+dm <- demo[ipv_family != "Other / unknown", .(n = sum(n_victim_offenses)), by = .(ipv_family, victim_sex)]
+dm[, share := n / sum(n), by = ipv_family]
+kable(dcast(dm, victim_sex ~ ipv_family, value.var = "share")[,
+        lapply(.SD, \(x) if (is.numeric(x)) pct(x) else x)],
+      caption = "Victim sex within group (M, F, U = unknown)")
+```
+
+### Relationship data quality by state
+
+When a state has a high share of victims with an unknown or unreported relationship, its IPV and family counts are lower bounds. That is a second artifact, separate from coverage, and the dashboard needs to show it too.
+
+```{r}
+q <- qa_state[order(-(pct_unknown + pct_not_reported)),
+  .(State = state_abbr, Victims = num(victims), IPV = pct(pct_ipv), Family = pct(pct_family),
+    Unknown = pct(pct_unknown), `Not reported` = pct(pct_not_reported),
+    `Victim was offender` = pct(pct_victim_was_offender))]
+kable(head(q, 15), caption = "States with the most unknown or missing relationships (top 15)")
+```
+
+### Draft state comparison (coverage-aware)
+
+This is a first pass at the dashboard's state view. It uses **full-year agencies only**. Rates are per 100,000 people *served by those agencies*, not per state resident. States below 50% population coverage are flagged rather than ranked.
+
+```{r fig.height=9, fig.width=8}
+cnt <- fy[coverage_status == "Full year (12 months)" & ipv_family == "Intimate partner",
+          .(n = sum(n_victim_offenses)), by = state_abbr]
+sr <- merge(st_cov[, .(state_abbr, population_full_year, pct_pop_full_year)], cnt,
+            by = "state_abbr", all.x = TRUE)
+sr[is.na(n), n := 0]
+sr[, rate := fifelse(population_full_year > 0, 1e5 * n / population_full_year, NA_real_)]
+sr[, flag := fifelse(pct_pop_full_year < 0.5, "Coverage < 50%: interpret with caution", "Coverage ≥ 50%")]
+ggplot(sr[!is.na(rate)], aes(rate, reorder(state_abbr, rate), colour = flag, alpha = flag)) +
+  geom_segment(aes(x = 0, xend = rate, yend = state_abbr), linewidth = 0.6) +
+  geom_point(size = 2) +
+  scale_colour_manual(values = c("Coverage ≥ 50%" = "#c44536",
+                                 "Coverage < 50%: interpret with caution" = "grey60")) +
+  scale_alpha_manual(values = c("Coverage ≥ 50%" = 1,
+                                "Coverage < 50%: interpret with caution" = 0.6), guide = "none") +
+  labs(x = "IPV victim–offenses per 100k covered population (full-year agencies)", y = NULL,
+       colour = NULL, title = "Intimate partner violence by state, 2025 (draft)") +
+  theme(legend.position = "top")
+```
+
+Even with the coverage adjustment, differences between states still mix real differences with differences in reporting practice. Examples include how often agencies use `RU` (relationship unknown) or `VO` (victim was offender), and state definitions of domestic assault. The comparison should be labeled that way in the app.
+
+## Decisions for you {#decisions}
+
+1. **Which codes count as IPV.** The draft uses SE, CS, XS, BG and XR, plus the retired HR code for earlier years.
+   - `CF` (child of boyfriend/girlfriend) is currently **other known**. Should it count as family or household?
+   - `CO` (cohabitant, non-intimate, new in 2025) is currently **other known**.
+2. **Victim was offender (`VO`).** This code is used for mutual domestic assaults, so it hides the underlying relationship. It is currently its own class, ranked below every known relationship.
+3. **Offense scope.**
+   - Robbery is included as its own group, because relationship is mandatory for it.
+   - 09B (negligent manslaughter) is included.
+   - 13C (intimidation) is included, and it covers stalking.
+4. **Count unit.** The default is victim–offense. Victim-level counts can be added if you'd rather count people.
+5. **Coverage denominator.** The draft uses population served by BH agencies. The alternative is Census state population, which would need an external file.
+6. **Interpretability threshold.** 50% population coverage is a placeholder.
+
+## How to re-run
+
+```bash
+Rscript scripts/01_parse_nibrs.R 2025      # ~several minutes; 3 passes over the raw file
+Rscript scripts/02_classify_ipv_family.R 2025
+Rscript -e 'testthat::test_dir("tests/testthat")'
+quarto render review/stage1-2-review.qmd
+```
