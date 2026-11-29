@@ -1,0 +1,31 @@
+code,label,manual_group,rel_class,priority,note
+SE,Victim was spouse,Within family,intimate_partner,1,
+CS,Victim was common-law spouse,Within family,intimate_partner,1,
+XS,Victim was ex-spouse,Outside family but known,intimate_partner,1,
+BG,Victim was boyfriend/girlfriend,Outside family but known,intimate_partner,1,
+XR,Ex-relationship (ex-boyfriend/ex-girlfriend),Outside family but known,intimate_partner,1,
+HR,Homosexual relationship (retired code),Outside family but known,intimate_partner,1,Legacy code; not in the 2025 manual. Kept so earlier years classify consistently.
+PA,Victim was parent,Within family,family,2,
+SB,Victim was sibling,Within family,family,2,
+CH,Victim was child,Within family,family,2,
+GP,Victim was grandparent,Within family,family,2,
+GC,Victim was grandchild,Within family,family,2,
+IL,Victim was in-law,Within family,family,2,
+SP,Victim was stepparent,Within family,family,2,
+SC,Victim was stepchild,Within family,family,2,
+SS,Victim was stepsibling,Within family,family,2,
+OF,Victim was other family member,Within family,family,2,
+FP,Victim was foster parent,Within family,family,2,New in 2025.0
+FC,Victim was foster child,Within family,family,2,New in 2025.0
+CF,Victim was child of boyfriend/girlfriend,Outside family but known,other_known,3,REVIEW: household member of an intimate partner; some IPV/family definitions include it.
+CO,Cohabitant (non-intimate relationship),Outside family but known,other_known,3,New in 2025.0. REVIEW: household but explicitly non-intimate.
+AQ,Victim was acquaintance,Outside family but known,other_known,3,
+FR,Victim was friend,Outside family but known,other_known,3,
+NE,Victim was neighbor,Outside family but known,other_known,3,
+BE,Victim was baby/child in care of a babysitter,Outside family but known,other_known,3,
+EE,Victim was employee,Outside family but known,other_known,3,
+ER,Victim was employer,Outside family but known,other_known,3,
+OK,Victim was otherwise known,Outside family but known,other_known,3,
+VO,Victim was offender,Other,victim_was_offender,4,REVIEW: used for mutual assaults (incl. domestic disputes where both partners are charged); hides the underlying relationship.
+ST,Victim was stranger,Not known by victim,stranger,5,
+RU,Relationship unknown,Not known by victim,unknown,6,

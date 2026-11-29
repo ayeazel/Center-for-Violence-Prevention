@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "ipv-dashboard",
+      "runtimeExecutable": "Rscript",
+      "runtimeArgs": [
+        "-e",
+        "shiny::runApp('ipv_dashboard', port = 8765, launch.browser = FALSE)"
+      ],
+      "port": 8765
+    },
+    {
+      "name": "simple-dashboard",
+      "runtimeExecutable": "Rscript",
+      "runtimeArgs": [
+        "-e",
+        "shiny::runApp('simple_dashboard', port = 8766, launch.browser = FALSE)"
+      ],
+      "port": 8766
+    }
+  ]
+}

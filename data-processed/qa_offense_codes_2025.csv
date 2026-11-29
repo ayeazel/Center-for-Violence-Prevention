@@ -1,0 +1,68 @@
+offense_code,offense_group,in_scope,N
+13B,Simple assault,TRUE,2319557
+290,Property,FALSE,1529097
+23H,Property,FALSE,1419433
+35A,Society,FALSE,1127142
+23C,Property,FALSE,1086616
+23F,Property,FALSE,794300
+13C,Intimidation,TRUE,755880
+13A,Aggravated assault,TRUE,731508
+220,Property,FALSE,674224
+240,Property,FALSE,628598
+35B,Society,FALSE,534109
+26A,Property,FALSE,423079
+520,Society,FALSE,339677
+23D,Property,FALSE,291763
+26F,Property,FALSE,213819
+23G,Property,FALSE,193872
+26B,Property,FALSE,191353
+120,Robbery,TRUE,191016
+250,Property,FALSE,143976
+280,Property,FALSE,132718
+11A,Sex offense,TRUE,92720
+11D,Sex offense,TRUE,91541
+26C,Property,FALSE,86682
+100,Kidnapping,TRUE,55205
+370,Society,FALSE,54444
+26E,Property,FALSE,53690
+200,Property,FALSE,35921
+270,Property,FALSE,33987
+210,Property,FALSE,30443
+720,Society,FALSE,26241
+23A,Property,FALSE,25192
+11B,Sex offense,TRUE,15564
+09A,Homicide,TRUE,12784
+40A,Society,FALSE,10615
+23B,Property,FALSE,10607
+26G,Property,FALSE,10443
+36B,Sex offense,TRUE,8531
+11C,Sex offense,TRUE,6480
+26D,Property,FALSE,5533
+23E,Property,FALSE,4114
+40B,Society,FALSE,4100
+64A,Human trafficking,TRUE,3244
+40C,Society,FALSE,3085
+09B,Homicide,TRUE,2184
+39B,Society,FALSE,1436
+36A,Sex offense,TRUE,1330
+39C,Society,FALSE,1172
+510,Property,FALSE,1005
+64B,Human trafficking,TRUE,729
+39A,Society,FALSE,621
+09C,Homicide,FALSE,609
+49B,Society,FALSE,128
+360,Society,FALSE,75
+521,Society,FALSE,59
+61A,Society,FALSE,51
+30A,Society,FALSE,44
+26H,Society,FALSE,22
+30B,Society,FALSE,16
+526,Society,FALSE,9
+39D,Society,FALSE,8
+620,Society,FALSE,6
+49A,Society,FALSE,1
+30D,Society,FALSE,1
+30C,Society,FALSE,1
+522,Society,FALSE,1
+61B,Society,FALSE,1
+58B,Society,FALSE,1
